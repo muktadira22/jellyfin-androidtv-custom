@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.auth.model.ConnectedState
+import org.jellyfin.androidtv.auth.model.UnableToConnectState
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepositoryState
 import org.jellyfin.androidtv.auth.repository.UserRepository
@@ -43,6 +45,7 @@ import org.jellyfin.androidtv.ui.startup.fragment.SelectServerFragment
 import org.jellyfin.androidtv.ui.startup.fragment.ServerFragment
 import org.jellyfin.androidtv.ui.startup.fragment.SplashFragment
 import org.jellyfin.androidtv.ui.startup.fragment.StartupToolbarFragment
+import org.jellyfin.androidtv.ui.startup.fragment.UserLoginCredentialsFragment
 import org.jellyfin.androidtv.util.applyTheme
 import org.jellyfin.androidtv.util.createBundle
 import org.jellyfin.sdk.api.client.ApiClient
@@ -58,9 +61,11 @@ class StartupActivity : FragmentActivity() {
 		const val EXTRA_ITEM_ID = "ItemId"
 		const val EXTRA_ITEM_IS_USER_VIEW = "ItemIsUserView"
 		const val EXTRA_HIDE_SPLASH = "HideSplash"
+		const val DEFAULT_SERVER_URL = "http://103.191.171.5:8096"
 	}
 
 	private val startupViewModel: StartupViewModel by viewModel()
+	private val userLoginViewModel: UserLoginViewModel by viewModel()
 	private val api: ApiClient by inject()
 	private val mediaManager: MediaManager by inject()
 	private val sessionRepository: SessionRepository by inject()
@@ -129,8 +134,24 @@ class StartupActivity : FragmentActivity() {
 				mediaManager.clearAudioQueue()
 
 				val server = startupViewModel.getLastServer()
-				if (server != null) showServer(server.id)
-				else showServerSelection()
+				if (server != null) {
+					showUserLoginCredentials(server.id)
+				} else {
+					startupViewModel.addServer(DEFAULT_SERVER_URL).onEach { state ->
+						when (state) {
+							is ConnectedState -> showUserLoginCredentials(state.id)
+							is UnableToConnectState -> {
+								Toast.makeText(
+									this@StartupActivity,
+									R.string.login_server_unavailable,
+									Toast.LENGTH_LONG
+								).show()
+								showServerSelection()
+							}
+							else -> Unit
+						}
+					}.launchIn(lifecycleScope)
+				}
 			}
 		}.launchIn(lifecycleScope)
 
@@ -205,6 +226,21 @@ class StartupActivity : FragmentActivity() {
 				putString(ServerFragment.ARG_SERVER_ID, id.toString())
 			}
 		)
+	}
+
+	private fun showUserLoginCredentials(serverId: UUID) {
+		val current = supportFragmentManager.fragments
+			.filterIsInstance<UserLoginCredentialsFragment>()
+			.firstOrNull()
+		if (current != null && userLoginViewModel.server.value?.id == serverId) return
+
+		userLoginViewModel.clearLoginState()
+		userLoginViewModel.setServer(serverId)
+
+		supportFragmentManager.commit {
+			replace<StartupToolbarFragment>(R.id.content_view)
+			add<UserLoginCredentialsFragment>(R.id.content_view)
+		}
 	}
 
 	private fun showServerSelection() = supportFragmentManager.commit {

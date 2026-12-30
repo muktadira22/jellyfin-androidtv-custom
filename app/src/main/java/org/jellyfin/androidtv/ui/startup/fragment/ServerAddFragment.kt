@@ -114,6 +114,7 @@ class ServerAddFragment : Fragment() {
 	}
 
 	private fun submitAddress() = when {
+		// TODO: ARIA this is syntax for add server
 		binding.address.text.isNotBlank() -> startupViewModel.addServer(binding.address.text.toString())
 		else -> binding.error.setText(R.string.server_field_empty)
 	}

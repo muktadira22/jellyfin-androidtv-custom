@@ -1,10 +1,13 @@
 package org.jellyfin.androidtv.ui.startup.fragment
 
+import android.content.Context
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -43,17 +46,49 @@ class UserLoginCredentialsFragment : Fragment() {
 				isEnabled = false
 				setText(userLoginViewModel.forcedUsername)
 			}
+
+			setOnEditorActionListener { _, actionId, _ ->
+				when (actionId) {
+					EditorInfo.IME_ACTION_NEXT,
+					EditorInfo.IME_ACTION_UNSPECIFIED,
+					EditorInfo.IME_ACTION_NONE -> true
+
+					else -> false
+				}
+			}
+
+			setOnKeyListener { v, keyCode, event ->
+				if (isConfirmKey(keyCode)) {
+					if (event.action == KeyEvent.ACTION_UP) showKeyboard(v)
+					true
+				} else {
+					false
+				}
+			}
 		}
 
 		with(binding.password) {
-			setOnEditorActionListener { _, actionId, _ ->
+			setOnEditorActionListener { _, actionId, event ->
+				if (event != null) return@setOnEditorActionListener true
 				when (actionId) {
 					EditorInfo.IME_ACTION_DONE -> {
-						loginWithCredentials()
+						if (binding.password.text.isNotEmpty()) loginWithCredentials()
 						true
 					}
 
+					EditorInfo.IME_ACTION_UNSPECIFIED,
+					EditorInfo.IME_ACTION_NONE -> true
+
 					else -> false
+				}
+			}
+
+			setOnKeyListener { v, keyCode, event ->
+				if (isConfirmKey(keyCode)) {
+					if (event.action == KeyEvent.ACTION_UP) showKeyboard(v)
+					true
+				} else {
+					false
 				}
 			}
 		}
@@ -68,9 +103,13 @@ class UserLoginCredentialsFragment : Fragment() {
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
 		super.onViewCreated(view, savedInstanceState)
 
-		// Set focus
-		if (binding.username.isFocusable) binding.username.requestFocus()
-		else binding.password.requestFocus()
+		// Set initial focus only once, after layout is ready (avoid fighting StartupToolbar ComposeView)
+		if (savedInstanceState == null) {
+			view.post {
+				val target = if (binding.username.isFocusable) binding.username else binding.password
+				target.requestFocus()
+			}
+		}
 
 		// React to login state
 		lifecycleScope.launch {
@@ -103,6 +142,16 @@ class UserLoginCredentialsFragment : Fragment() {
 		super.onDestroyView()
 
 		_binding = null
+	}
+
+	private fun isConfirmKey(keyCode: Int): Boolean =
+		keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+			keyCode == KeyEvent.KEYCODE_ENTER ||
+			keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+
+	private fun showKeyboard(target: View) {
+		val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+		imm?.showSoftInput(target, 0)
 	}
 
 	private fun loginWithCredentials() {

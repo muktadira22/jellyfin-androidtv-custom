@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.authentication
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -88,27 +87,6 @@ fun SettingsAuthenticationScreen(launchedFromLogin: Boolean = false) {
 			)
 		}
 
-		if (storedServers.isNotEmpty()) {
-			item { ListSection(headingContent = { Text(stringResource(R.string.lbl_manage_servers)) }) }
-
-			items(storedServers) { server ->
-				ListButton(
-					leadingContent = { Icon(painterResource(R.drawable.ic_house), contentDescription = null) },
-					headingContent = { Text(server.name) },
-					captionContent = { Text(server.address) },
-					onClick = {
-						router.push(
-							route = Routes.AUTHENTICATION_SERVER,
-							parameters = mapOf(
-								"serverId" to server.id.toString(),
-							),
-						)
-					},
-					modifier = Modifier.focusKey("server_${server.id}")
-				)
-			}
-		}
-
 		// Disallow changing the "always authenticate" option from the login screen
 		// because that could allow a kid to disable the function to access a parent's account
 		if (!launchedFromLogin) {
@@ -128,7 +106,7 @@ fun SettingsAuthenticationScreen(launchedFromLogin: Boolean = false) {
 
 		if (launchedFromLogin) item {
 			ListButton(
-				leadingContent = { Icon(painterResource(R.drawable.ic_jellyfin), contentDescription = null) },
+				leadingContent = { Icon(painterResource(R.drawable.ic_lnetflix), contentDescription = null) },
 				headingContent = { Text(stringResource(R.string.pref_about_title)) },
 				onClick = { router.push(Routes.ABOUT, mapOf("fromLogin" to "true")) },
 				modifier = Modifier.focusKey(Routes.ABOUT)
